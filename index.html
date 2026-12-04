@@ -333,7 +333,6 @@ function chamarApi(fn, arg, ok, erro, tent){
 }
 function msgErro(e){ var m=String(e&&e.message||e||''); return m.replace(/^Error:\s*/,'') || 'Não deu certo. Tente de novo.'; }
 
-/* horários de início que cabem o serviço, de 30 em 30 minutos */
 /* procedimentos escolhidos, somados (tempo e valor) */
 var MAX_SERVS=4;
 function combo(){
@@ -343,9 +342,11 @@ function combo(){
   return {nomes:l.map(function(s){ return s.nome; }), nome:l.map(function(s){ return s.nome; }).join(' + '),
     min:l.reduce(function(t,s){ return t+s.min; },0), preco:l.every(function(s){ return s.preco>0; }) ? l.reduce(function(t,s){ return t+s.preco; },0) : 0, n:l.length};
 }
+/* horários de início que cabem o serviço inteiro: só horas cheias, de 1 em 1 hora
+   (as janelas já começam na hora cheia; atendimento que termina 14h30 faz o próximo começar 15h) */
 function inicios(d, min){
   var out=[];
-  d.w.forEach(function(w){ for (var s=w[0]; s+min<=w[1]; s+=30) out.push(s); });
+  d.w.forEach(function(w){ for (var s=w[0]; s+min<=w[1]; s+=60) out.push(s); });
   return out;
 }
 function carregar(){
