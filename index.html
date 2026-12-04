@@ -457,7 +457,7 @@ document.addEventListener('click',function(e){
   if (t.dataset.prim!=null){ SEL.prim=+t.dataset.prim; marcar('.prim','data-prim',SEL.prim); $('#anam').hidden=SEL.prim!==1; $('#sinal-aviso').hidden=!(DADOS && DADOS.sinal); $('#termo-box').hidden=!(DADOS && DADOS.termo); return; }
   if (t.id==='copiar-pix'){ var tx=$('#pix').textContent; var feito=function(){ t.textContent='Copiado!'; setTimeout(function(){ t.textContent='Copiar'; },2000); };
     if (navigator.clipboard) navigator.clipboard.writeText(tx).then(feito,function(){}); else { var r=document.createRange(); r.selectNodeContents($('#pix')); var sl=getSelection(); sl.removeAllRanges(); sl.addRange(r); try{ document.execCommand('copy'); feito(); }catch(x){} } return; }
-  if (t.id==='outro'){ $('#tela-ok').hidden=true; $('#tela-form').hidden=false; SEL={servs:[], dia:null, min:null, prim:null}; MES=null; $('#servs-tot').hidden=true; marcar('.prim','data-prim',''); $('#anam').hidden=true; $('#termo-ok').checked=false; $('#pol-ok').checked=false; ['#a-al','#a-med','#a-gest','#a-pele'].forEach(function(s){ $(s).value=''; }); liga('#p2',false); liga('#p3',false); liga('#p4',false); $('#dias').innerHTML=''; $('#horas').innerHTML=''; resumo(); carregar(); window.scrollTo(0,0); }
+  if (t.id==='outro'){ $('#tela-ok').hidden=true; $('#tela-form').hidden=false; SEL={servs:[], dia:null, min:null, prim:null}; MES=null; $('#servs-tot').hidden=true; marcar('.prim','data-prim',''); $('#anam').hidden=true; $('#termo-ok').checked=false; $('#pol-ok').checked=false; ['#a-al','#a-med','#a-gest','#a-pele','#obs'].forEach(function(s){ $(s).value=''; }); liga('#p2',false); liga('#p3',false); liga('#p4',false); $('#dias').innerHTML=''; $('#horas').innerHTML=''; resumo(); carregar(); window.scrollTo(0,0); }
 });
 $('#f').addEventListener('submit',function(e){
   e.preventDefault();
@@ -612,7 +612,7 @@ document.getElementById('conf-sim').addEventListener('click', function(){
     function(e){ b.disabled=false; b.textContent='✓ Confirmo, vou estar lá'; $('#conf-erro').textContent=msgErro(e); $('#conf-erro').hidden=false; });
 });
 function comecar(p){ p=p||{}; enfeitar(); if (p.c && p.t) telaConfirmar(String(p.c), String(p.t)); else carregar(); }
-if (DEMO || API){ var q={}; location.search.replace(/^\?/,'').split('&').forEach(function(x){ var kv=x.split('='); if (kv[0]) q[kv[0]]=decodeURIComponent(kv[1]||''); }); comecar(q); }
+if (DEMO || API){ var q={}; location.search.replace(/^\?/,'').split('&').forEach(function(x){ var kv=x.split('='); if (kv[0]) try { q[kv[0]]=decodeURIComponent((kv[1]||'').replace(/\+/g,' ')); } catch(x){ q[kv[0]]=kv[1]||''; } }); comecar(q); }
 else if (google.script.url && google.script.url.getLocation) google.script.url.getLocation(function(l){ comecar(l && l.parameter); });
 else carregar();
 </script>
