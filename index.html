@@ -355,7 +355,11 @@ function chamarApi(fn, arg, ok, erro, tent){
 function msgErro(e){ var m=String(e&&e.message||e||''); return m.replace(/^Error:\s*/,'') || 'Não deu certo. Tente de novo.'; }
 
 /* procedimentos escolhidos, somados (tempo e valor) */
-var MAX_SERVS=4;
+/* maior tempo livre seguido (em minutos) nos meses já carregados: limite do que dá para juntar num pedido */
+function maiorLivre(){
+  var m=0; Object.keys(MESES_CACHE).forEach(function(k){ (MESES_CACHE[k]||[]).forEach(function(d){ d.w.forEach(function(w){ if (w[1]-w[0]>m) m=w[1]-w[0]; }); }); });
+  return m;
+}
 function combo(){
   if (!DADOS || !SEL.servs.length) return null;
   var l=SEL.servs.map(function(i){ return DADOS.servicos[i]; }).filter(Boolean);
@@ -484,8 +488,12 @@ function desenharMes(){
 function trocarServ(i){
   var k=SEL.servs.indexOf(i);
   if (k>=0) SEL.servs.splice(k,1);
-  else if (SEL.servs.length>=MAX_SERVS){ var t=$('#servs-tot'); t.innerHTML='Dá para escolher até '+MAX_SERVS+' procedimentos de uma vez. Para mais, chame a Gisele no WhatsApp.'; t.hidden=false; return; }
-  else SEL.servs.push(i);
+  else {
+    // sem limite de quantidade: o limite é o tempo. Só deixa juntar se a soma cabe em algum horário livre.
+    var cb=combo(), novo=(cb?cb.min:0)+((DADOS.servicos[i]||{}).min||0), maior=maiorLivre();
+    if (SEL.servs.length && maior && novo>maior){ var t=$('#servs-tot'); t.innerHTML='Com esse junto ficaria <b>'+dur(novo)+'</b> no total, e não tem horário livre tão longo (o maior é de '+dur(maior)+'). Tire um procedimento ou chame a Gisele no WhatsApp.'; t.hidden=false; return; }
+    SEL.servs.push(i);
+  }
   escolherServ(!!SEL.dia);
 }
 function escolherServ(manter){
