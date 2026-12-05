@@ -108,6 +108,10 @@ textarea{min-height:76px;resize:vertical}
 .carregando{color:var(--muted);text-align:center;padding:30px 0}
 .rodape{margin-top:18px;text-align:center}
 .wpp{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font-weight:600;font-size:15px;text-decoration:none;margin-top:10px}
+.wpp-ag{min-height:52px;font-size:16px;margin-top:0;border-color:#25a244;border-width:1.5px}
+.ou{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:12px 0}
+.ou::before,.ou::after{content:"";flex:1;height:1px;background:var(--line-strong)}
+.wpp-nota{background:var(--accent-soft);border-radius:10px;padding:10px 12px;margin:10px 0 0;font-size:14px;color:var(--ink)}
 .wpp svg{width:20px;height:20px;color:#25a244;flex:none}
 .termo{border:1px solid var(--line-strong);border-radius:12px;padding:10px 12px;margin:4px 0 12px;background:var(--surface-2)}
 .termo summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--ink-2)}
@@ -196,10 +200,10 @@ html:not([data-festa-off]) .dia[data-fd]::after{content:attr(data-fd);position:a
   <div class="pisca so-festa" aria-hidden="true"></div>
 
   <div id="tela-form">
-    <h1>Pedir horário</h1>
-    <p class="lead">Escolha o serviço, o dia e o horário que você prefere e envie o seu pedido para a Gisele.</p>
+    <h1 id="titulo">Pedir horário</h1>
+    <p class="lead" id="lead">Escolha o serviço, o dia e o horário que você prefere e envie o seu pedido para a Gisele.</p>
     <div class="festa-faixa so-festa" id="festa-faixa"><span class="fx-ic" id="fx-ic" aria-hidden="true"></span><span><b id="fx-t"></b><span id="fx-s"></span></span></div>
-    <div class="aviso" role="note"><i aria-hidden="true">💬</i><span><b>Isto é um pedido, não um agendamento.</b> O horário só fica marcado depois que a Gisele aprovar e confirmar com você pelo WhatsApp.</span></div>
+    <div class="aviso" role="note"><i aria-hidden="true" id="aviso-ic">💬</i><span id="aviso-txt"><b>Isto é um pedido, não um agendamento.</b> O horário só fica marcado depois que a Gisele aprovar e confirmar com você pelo WhatsApp.</span></div>
     <p class="carregando" id="carregando">Carregando os horários…</p>
     <p class="erro" id="erro-carga" hidden></p>
 
@@ -250,7 +254,13 @@ html:not([data-festa-off]) .dia[data-fd]::after{content:attr(data-fd);position:a
           <label class="chk"><input type="checkbox" id="pol-ok"><span>Li e concordo com a política de atrasos e cancelamentos.</span></label>
         </div>
         <button class="btn" type="submit" id="enviar">Enviar pedido para a Gisele</button>
-        <p class="hint" style="margin-top:10px;text-align:center">Ao enviar, você <b>pede</b> o horário. Ele só fica marcado depois que a Gisele aprovar.</p>
+        <p class="hint" id="enviar-hint" style="margin-top:10px;text-align:center">Ao enviar, você <b>pede</b> o horário. Ele só fica marcado depois que a Gisele aprovar.</p>
+        <div id="wpp-box" hidden>
+          <p class="ou">ou</p>
+          <a class="wpp wpp-ag" id="enviar-wpp" href="#" target="_blank" rel="noopener"></a>
+          <p class="hint" style="margin-top:8px;text-align:center">Manda tudo o que você escolheu para a Gisele no WhatsApp. Ela confirma o horário com você por lá.</p>
+          <p class="wpp-nota" id="wpp-nota" role="status" hidden>Abrimos o WhatsApp com a sua mensagem pronta. É só tocar em <b>enviar</b> lá. O horário fica marcado quando a Gisele confirmar com você.</p>
+        </div>
       </section>
     </form>
   </div>
@@ -273,7 +283,7 @@ html:not([data-festa-off]) .dia[data-fd]::after{content:attr(data-fd);position:a
 
   <div id="tela-ok" class="passo ok" hidden>
     <div class="sinal" aria-hidden="true">✓</div>
-    <h2>Pedido enviado!</h2>
+    <h2 id="ok-h">Pedido enviado!</h2>
     <p id="ok-txt"></p>
     <div class="sinal-box" id="ok-sinal" hidden>
       <p id="sinal-txt"></p>
@@ -355,6 +365,7 @@ function carregar(){
   chamar('horarios', MES||'', function(r){
     if (r.festa===false) enfeitar(false);
     DADOS=r; MES=r.mes; MESES_CACHE[r.mes]=r.dias; $('#carregando').hidden=true; $('#f').hidden=false;
+    textosModo(r);
     poeWpp($('#wpp'), r.whats, 'Dúvidas? Falar com a Gisele no WhatsApp', 'Oi, Gisele! Vim pela página de pedir horário.'); $('#rodape').hidden=!r.whats;
     if (r.termo) $('#termo-txt').textContent=r.termo;
     $('#pol-box').hidden=!r.politica; if (r.politica) $('#pol-txt').innerHTML=negrito(r.politica.replace(/\s*\n\s*/g,'\n\n'));
@@ -367,6 +378,65 @@ function carregar(){
     if (SEL.servs.length) escolherServ(true);
   }, function(e){ $('#carregando').hidden=true; $('#erro-carga').textContent=msgErro(e); $('#erro-carga').hidden=false; });
 }
+/* agendamento automático (padrão) ou pedido que a Gisele aprova ("Agendamento pela página" = "pedido" na planilha) */
+var ROT_ENVIAR='Enviar pedido para a Gisele';
+function textosModo(r){
+  ROT_ENVIAR= r.auto ? 'Agendar agora' : 'Enviar pedido para a Gisele';
+  $('#enviar').textContent=ROT_ENVIAR;
+  if (r.auto){
+    $('#titulo').textContent='Agendar horário';
+    $('#lead').textContent='Escolha o procedimento, o dia e o horário. Você mesma já agenda na hora, ou, se preferir, manda tudo para a Gisele pelo WhatsApp.';
+    $('#aviso-ic').textContent='📅';
+    $('#aviso-txt').innerHTML='<b>Agende sozinha, na hora.</b> O horário que você escolher já fica marcado na agenda da Gisele. Prefere falar com ela antes? No final tem o botão <b>Agendar pelo WhatsApp</b>.';
+    $('#enviar-hint').innerHTML='Ao tocar em <b>Agendar agora</b>, o horário já fica marcado para você.';
+    $('#outro').textContent='Agendar outro horário';
+    document.title=document.title.replace('Pedir horário','Agendar horário');
+  }
+  $('#wpp-box').hidden=!r.whats;
+  if (r.whats){ $('#enviar-wpp').innerHTML=ICON_WPP+'<span>Agendar pelo WhatsApp</span>'; $('#enviar-wpp').href=linkWpp(r.whats,''); }
+}
+/* tudo o que ela escolheu e preencheu, numa mensagem para a Gisele confirmar pelo WhatsApp */
+function msgWhats(){
+  var s=combo(), nome=$('#nome').value.trim(), tel=$('#tel').value.trim(), obs=$('#obs').value.trim(), l=[];
+  l.push('Olá, Gisele! Quero agendar um horário pelo WhatsApp 😊');
+  l.push('');
+  l.push('*Nome:* '+nome);
+  l.push('*WhatsApp:* '+tel);
+  l.push('*'+(s.n>1?'Procedimentos':'Procedimento')+':* '+s.nomes.join(' + '));
+  l.push('*Dia:* '+quando(SEL.dia).replace(/^(hoje|amanhã), /,'').replace(' ',', '));
+  l.push('*Horário:* das '+hm(SEL.min)+' às '+hm(SEL.min+s.min)+' ('+dur(s.min)+')');
+  if (s.preco) l.push('*Valor:* '+brl(s.preco));
+  if (SEL.prim===1 || SEL.prim===0) l.push('*Primeira vez com você:* '+(SEL.prim===1?'sim':'não'));
+  if (SEL.prim===1){
+    l.push('*Alergias:* '+($('#a-al').value.trim()||'nenhuma'));
+    l.push('*Medicamentos:* '+($('#a-med').value.trim()||'nenhum'));
+    l.push('*Gestante ou amamentando:* '+($('#a-gest').value||'não informei'));
+    l.push('*Tipo de pele:* '+($('#a-pele').value||'não sei'));
+    if (DADOS.termo) l.push('*Termo de consentimento:* li e aceito');
+  }
+  if (DADOS.politica) l.push('*Política de cancelamento:* li e concordo');
+  if (obs) l.push('*Recado:* '+obs);
+  l.push('');
+  l.push('Pode confirmar o meu horário?');
+  return l.join('\n');
+}
+/* confere o que falta antes de agendar (pelo botão ou pelo WhatsApp). Devolve a mensagem de erro ou '' */
+function faltaAlgo(){
+  var nome=$('#nome').value.trim(), tel=$('#tel').value.replace(/\D/g,'');
+  if (!combo() || !SEL.dia || SEL.min==null) return 'Escolha o procedimento, o dia e o horário.';
+  if (nome.length<2) return 'Escreva seu nome.';
+  if (tel.length<10) return 'Confira o WhatsApp, com DDD.';
+  if (DADOS.politica && !$('#pol-ok').checked){ $('#pol-box').scrollIntoView({behavior:'smooth', block:'center'}); return 'Leia e marque que concorda com a política de cancelamento.'; }
+  if (SEL.prim===1 && DADOS.termo && !$('#termo-ok').checked){ $('#termo-box').scrollIntoView({behavior:'smooth', block:'center'}); return 'Leia e marque que aceita o termo de consentimento.'; }
+  return '';
+}
+$('#enviar-wpp').addEventListener('click',function(e){
+  var erro=$('#erro'), m=DADOS?faltaAlgo():'Espere carregar.';
+  if (m){ e.preventDefault(); erro.textContent=m; erro.hidden=false; return; }
+  erro.hidden=true;
+  this.href=linkWpp(DADOS.whats, msgWhats());
+  $('#wpp-nota').hidden=false;
+});
 function marcar(sel, attr, v){ [].forEach.call(document.querySelectorAll(sel),function(b){ b.setAttribute('aria-pressed', String(b.getAttribute(attr)===String(v))); }); }
 function liga(id, on){ $(id).setAttribute('aria-disabled', String(!on)); }
 /* dias do mês que está na tela (cada mês é buscado uma vez) */
@@ -404,7 +474,7 @@ function desenharMes(){
 function trocarServ(i){
   var k=SEL.servs.indexOf(i);
   if (k>=0) SEL.servs.splice(k,1);
-  else if (SEL.servs.length>=MAX_SERVS){ var t=$('#servs-tot'); t.innerHTML='Dá para escolher até '+MAX_SERVS+' procedimentos por pedido. Para mais, chame a Gisele no WhatsApp.'; t.hidden=false; return; }
+  else if (SEL.servs.length>=MAX_SERVS){ var t=$('#servs-tot'); t.innerHTML='Dá para escolher até '+MAX_SERVS+' procedimentos de uma vez. Para mais, chame a Gisele no WhatsApp.'; t.hidden=false; return; }
   else SEL.servs.push(i);
   escolherServ(!!SEL.dia);
 }
@@ -460,24 +530,28 @@ document.addEventListener('click',function(e){
   if (t.dataset.prim!=null){ SEL.prim=+t.dataset.prim; marcar('.prim','data-prim',SEL.prim); $('#anam').hidden=SEL.prim!==1; $('#sinal-aviso').hidden=!(DADOS && DADOS.sinal && (DADOS.sinalTodas || SEL.prim===1)); $('#termo-box').hidden=!(DADOS && DADOS.termo); return; }
   if (t.id==='copiar-pix'){ var tx=$('#pix').textContent; var feito=function(){ t.textContent='Copiado!'; setTimeout(function(){ t.textContent='Copiar'; },2000); };
     if (navigator.clipboard) navigator.clipboard.writeText(tx).then(feito,function(){}); else { var r=document.createRange(); r.selectNodeContents($('#pix')); var sl=getSelection(); sl.removeAllRanges(); sl.addRange(r); try{ document.execCommand('copy'); feito(); }catch(x){} } return; }
-  if (t.id==='outro'){ $('#tela-ok').hidden=true; $('#tela-form').hidden=false; SEL={servs:[], dia:null, min:null, prim:null}; MES=null; $('#servs-tot').hidden=true; marcar('.prim','data-prim',''); $('#anam').hidden=true; $('#termo-ok').checked=false; $('#pol-ok').checked=false; ['#a-al','#a-med','#a-gest','#a-pele','#obs'].forEach(function(s){ $(s).value=''; }); liga('#p2',false); liga('#p3',false); liga('#p4',false); $('#dias').innerHTML=''; $('#horas').innerHTML=''; resumo(); carregar(); window.scrollTo(0,0); }
+  if (t.id==='outro'){ $('#tela-ok').hidden=true; $('#tela-form').hidden=false; SEL={servs:[], dia:null, min:null, prim:null}; MES=null; $('#servs-tot').hidden=true; marcar('.prim','data-prim',''); $('#anam').hidden=true; $('#termo-ok').checked=false; $('#pol-ok').checked=false; $('#wpp-nota').hidden=true; $('#erro').hidden=true; ['#a-al','#a-med','#a-gest','#a-pele','#obs'].forEach(function(s){ $(s).value=''; }); liga('#p2',false); liga('#p3',false); liga('#p4',false); $('#dias').innerHTML=''; $('#horas').innerHTML=''; resumo(); carregar(); window.scrollTo(0,0); }
 });
 $('#f').addEventListener('submit',function(e){
   e.preventDefault();
   var erro=$('#erro'), b=$('#enviar'), nome=$('#nome').value.trim(), tel=$('#tel').value.replace(/\D/g,'');
   var falha=function(m){ erro.textContent=m; erro.hidden=false; };
   erro.hidden=true;
-  if (!combo() || !SEL.dia || SEL.min==null) return falha('Escolha o procedimento, o dia e o horário.');
-  if (nome.length<2) return falha('Escreva seu nome.');
-  if (tel.length<10) return falha('Confira o WhatsApp, com DDD.');
-  if (DADOS.politica && !$('#pol-ok').checked){ $('#pol-box').scrollIntoView({behavior:'smooth', block:'center'}); return falha('Leia e marque que concorda com a política de cancelamento.'); }
-  if (SEL.prim===1 && DADOS.termo && !$('#termo-ok').checked){ $('#termo-box').scrollIntoView({behavior:'smooth', block:'center'}); return falha('Leia e marque que aceita o termo de consentimento.'); }
+  var falta=faltaAlgo(); if (falta) return falha(falta);
   var s=combo(), txt=s.nome+', '+quando(SEL.dia)+' às '+hm(SEL.min);
-  b.disabled=true; b.textContent='Enviando…';
+  b.disabled=true; b.textContent=DADOS.auto?'Agendando…':'Enviando…';
   var prim=SEL.prim===1, anam=prim?{al:$('#a-al').value.trim(), med:$('#a-med').value.trim(), gest:$('#a-gest').value, pele:$('#a-pele').value}:null;
   chamar('pedir',{nome:nome, tel:tel, obs:$('#obs').value.trim(), serv:s.nomes[0], servs:s.nomes, dia:SEL.dia, min:SEL.min, site:$('#site').value, primeira:prim, anam:anam, termo:prim && !!DADOS.termo && $('#termo-ok').checked, politica:!!DADOS.politica && $('#pol-ok').checked}, function(r){
-    b.disabled=false; b.textContent='Enviar pedido para a Gisele';
+    b.disabled=false; b.textContent=ROT_ENVIAR;
     r=r||{};
+    $('#ok-h').textContent=r.auto?'Agendado!':'Pedido enviado!';
+    if (r.auto){
+      $('#ok-txt').innerHTML='Seu horário está <b>marcado</b>: <b>'+esc(s.nome)+'</b>, '+quando(SEL.dia)+' das <b>'+hm(SEL.min)+'</b> às '+hm(SEL.min+s.min)+(s.preco?' ('+brl(s.preco)+')':'')+'.<br>A Gisele já está sabendo. 💛';
+      $('#ok-sinal').hidden=true;
+      $('#ok-passos').innerHTML='<li><b>1</b><span>Pronto! O horário já está na agenda da Gisele.</span></li><li><b>2</b><span>Perto do dia, ela te manda um lembrete no WhatsApp.</span></li><li><b>3</b><span>Não vai conseguir ir? Avise a Gisele no WhatsApp com antecedência.</span></li>';
+      $('#tela-form').hidden=true; $('#tela-ok').hidden=false; window.scrollTo(0,0);
+      return;
+    }
     $('#ok-txt').innerHTML='Você pediu: <b>'+esc(txt)+'</b>.<br>'+(r.sinal?'O horário <b>já está guardado para você</b>. Ele fica <b>garantido</b> assim que a Gisele receber o comprovante do sinal.':'<b>Ainda não está marcado.</b> Aguarde a Gisele aprovar e confirmar com você pelo WhatsApp.');
     $('#ok-sinal').hidden=!r.sinal;
     $('#ok-passos').innerHTML= r.sinal
@@ -486,7 +560,7 @@ $('#f').addEventListener('submit',function(e){
     if (r.sinal){ $('#sinal-txt').innerHTML='<b>Último passo:</b> faça um PIX de <b>'+brl(r.sinal)+'</b> de sinal para a chave abaixo e mande o comprovante no WhatsApp da Gisele. O sinal é <b>só pelo PIX</b> e é descontado do valor.'+(r.resta?'<br><br>No dia você paga só o restante: <b>'+brl(r.resta)+'</b> (PIX, cartão ou dinheiro).':''); $('#pix').textContent=r.pix||''; }
     $('#tela-form').hidden=true; $('#tela-ok').hidden=false; window.scrollTo(0,0);
   }, function(e2){
-    b.disabled=false; b.textContent='Enviar pedido para a Gisele'; falha(msgErro(e2));
+    b.disabled=false; b.textContent=ROT_ENVIAR; falha(msgErro(e2));
     if (/ocupado/.test(msgErro(e2))){ var mm=MES; MESES_CACHE={}; chamar('horarios', mm, function(r){ MESES_CACHE[r.mes]=r.dias; if (SEL.servs.length) escolherServ(true); }, function(){}); }
   });
 });
@@ -581,7 +655,8 @@ function textoFesta(f, d){
 
 /* modo exemplo (só quando a página é aberta fora do Google) */
 function demo(fn,a){
-  if (fn==='pedir') return {ok:true, sinal:75, pix:'(69) 99999-0000', total:150, resta:75};
+  var modoPedido=/modo=pedido/.test(location.search);
+  if (fn==='pedir') return modoPedido ? {ok:true, sinal:75, pix:'(69) 99999-0000', total:150, resta:75} : {ok:true, auto:true, sinal:0, pix:'', total:150, resta:0};
   if (fn==='presenca') return a.c==='invalido' ? {erro:'Este link não vale mais. Fale com a Gisele pelo WhatsApp.', whats:'5569999990000'} : {nome:'Juliana', servico:'Limpeza de pele', quando:'sexta, 12/12', hora:'14:00', whats:'5569999990000', endereco:'Rua das Flores, 123 - Centro, Porto Velho - RO', insta:'gisele.estetica', ja:!!a.ok, agora:!!a.ok};
   var iso=function(x){ return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
   var hoje=new Date(); hoje.setHours(0,0,0,0);
@@ -590,7 +665,7 @@ function demo(fn,a){
     if (x<=hoje || x.getDay()===0 || x.getDay()===1) continue;
     var n=x.getDate(); dias.push({d:iso(x), w: n%3===0 ? [[540,600],[840,1020]] : [[600,720],[780,840],[960,1140]]}); }
   var ult=new Date(hoje.getFullYear(), hoje.getMonth()+12, 1);
-  return {servicos:[{nome:'Limpeza de pele',min:90,preco:150},{nome:'Design de sobrancelhas',min:45,preco:45},{nome:'Lash lifting',min:60,preco:90}], dias:dias, sinal:true, sinalTodas:true, festa:!/festa=nao/.test(location.search), whats:'5569999990000', endereco:'Rua das Flores, 123 - Centro, Porto Velho - RO', insta:'gisele.estetica', politica:'Para garantir a organização da agenda, avise com pelo menos **24 horas de antecedência** se não puder vir.\n\nSem aviso, será cobrada uma taxa de **50% do valor do procedimento agendado**.', termo:'Declaro que as informações que passei sobre minha saúde são verdadeiras e que vou avisar a Gisele se algo mudar. Entendo que os resultados variam de pessoa para pessoa e que devo seguir os cuidados que ela me passar.',
+  return {servicos:[{nome:'Limpeza de pele',min:90,preco:150},{nome:'Design de sobrancelhas',min:45,preco:45},{nome:'Lash lifting',min:60,preco:90}], dias:dias, auto:!modoPedido, sinal:modoPedido, sinalTodas:modoPedido, festa:!/festa=nao/.test(location.search), whats:'5569999990000', endereco:'Rua das Flores, 123 - Centro, Porto Velho - RO', insta:'gisele.estetica', politica:'Para garantir a organização da agenda, avise com pelo menos **24 horas de antecedência** se não puder vir.\n\nSem aviso, será cobrada uma taxa de **50% do valor do procedimento agendado**.', termo:'Declaro que as informações que passei sobre minha saúde são verdadeiras e que vou avisar a Gisele se algo mudar. Entendo que os resultados variam de pessoa para pessoa e que devo seguir os cuidados que ela me passar.',
     mes:mes, hoje:iso(hoje), primeiroMes:iso(hoje).slice(0,7), ultimoMes:iso(ult).slice(0,7)};
 }
 /* link do lembrete: ...?c=evento&t=código -> tela de confirmar presença */
