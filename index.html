@@ -200,6 +200,7 @@ html:not([data-festa-off]) .dia[data-fd]::after{content:attr(data-fd);position:a
     <h1 id="titulo">Pedir horário</h1>
     <p class="lead" id="lead">Escolha o serviço, o dia e o horário que você prefere e envie o seu pedido para a Gisele.</p>
     <div class="festa-faixa so-festa" id="festa-faixa"><span class="fx-ic" id="fx-ic" aria-hidden="true"></span><span><b id="fx-t"></b><span id="fx-s"></span></span></div>
+    <div class="aviso recado" id="recado" role="note" hidden><i aria-hidden="true">📢</i><span id="recado-txt"></span></div>
     <div class="aviso" role="note"><i aria-hidden="true" id="aviso-ic">💬</i><span id="aviso-txt"><b>Isto é um pedido, não um agendamento.</b> O horário só fica marcado depois que a Gisele aprovar e confirmar com você pelo WhatsApp.</span></div>
     <p class="carregando" id="carregando">Carregando os horários…</p>
     <p class="erro" id="erro-carga" hidden></p>
@@ -355,11 +356,6 @@ function chamarApi(fn, arg, ok, erro, tent){
 function msgErro(e){ var m=String(e&&e.message||e||''); return m.replace(/^Error:\s*/,'') || 'Não deu certo. Tente de novo.'; }
 
 /* procedimentos escolhidos, somados (tempo e valor) */
-/* maior tempo livre seguido (em minutos) nos meses já carregados: limite do que dá para juntar num pedido */
-function maiorLivre(){
-  var m=0; Object.keys(MESES_CACHE).forEach(function(k){ (MESES_CACHE[k]||[]).forEach(function(d){ d.w.forEach(function(w){ if (w[1]-w[0]>m) m=w[1]-w[0]; }); }); });
-  return m;
-}
 function combo(){
   if (!DADOS || !SEL.servs.length) return null;
   var l=SEL.servs.map(function(i){ return DADOS.servicos[i]; }).filter(Boolean);
@@ -381,6 +377,7 @@ function carregar(){
     DADOS=r; MES=r.mes; MESES_CACHE[r.mes]=r.dias; $('#carregando').hidden=true; $('#f').hidden=false;
     textosModo(r);
     poeWpp($('#wpp'), r.whats, 'Dúvidas? Falar com a Gisele no WhatsApp', 'Oi, Gisele! Vim pela página de pedir horário.'); $('#rodape').hidden=!r.whats;
+    $('#recado').hidden=!r.recado; if (r.recado) $('#recado-txt').innerHTML=negrito(r.recado);
     if (r.termo) $('#termo-txt').textContent=r.termo;
     $('#pol-box').hidden=!r.politica; if (r.politica) $('#pol-txt').innerHTML=negrito(r.politica.replace(/\s*\n\s*/g,'\n\n'));
     $('#info').innerHTML=htmlInfo(r); $('#rodape').hidden=!(r.whats||r.endereco||r.insta);
@@ -482,18 +479,17 @@ function desenharMes(){
   $('#dias').innerHTML=h;
   var vazio=$('#dias-vazio');
   if (!carregado){ vazio.textContent='Carregando os horários…'; vazio.hidden=false; }
-  else if (!Object.keys(livres).length){ vazio.textContent= MES<DADOS.ultimoMes ? 'Sem horário com tempo para '+(SEL.servs.length>1?'esses procedimentos':'esse procedimento')+' neste mês. Toque em › para ver o próximo mês.' : 'Sem horário com tempo para '+(SEL.servs.length>1?'esses procedimentos':'esse procedimento')+' neste mês. Chame a Gisele no WhatsApp.'; vazio.hidden=false; }
+  else if (!Object.keys(livres).length){
+    var oque= SEL.servs.length>1 ? 'tudo isso junto ('+dur(s.min)+')' : 'esse procedimento';
+    vazio.textContent= 'Sem horário livre com tempo para '+oque+' neste mês. '+(MES<DADOS.ultimoMes ? 'Toque em › para ver o próximo mês'+(SEL.servs.length>1?', tire algum procedimento':'')+' ou chame a Gisele no WhatsApp.' : (SEL.servs.length>1?'Tire algum procedimento ou chame':'Chame')+' a Gisele no WhatsApp.');
+    vazio.hidden=false;
+  }
   else vazio.hidden=true;
 }
 function trocarServ(i){
   var k=SEL.servs.indexOf(i);
   if (k>=0) SEL.servs.splice(k,1);
-  else {
-    // sem limite de quantidade: o limite é o tempo. Só deixa juntar se a soma cabe em algum horário livre.
-    var cb=combo(), novo=(cb?cb.min:0)+((DADOS.servicos[i]||{}).min||0), maior=maiorLivre();
-    if (SEL.servs.length && maior && novo>maior){ var t=$('#servs-tot'); t.innerHTML='Com esse junto ficaria <b>'+dur(novo)+'</b> no total, e não tem horário livre tão longo (o maior é de '+dur(maior)+'). Tire um procedimento ou chame a Gisele no WhatsApp.'; t.hidden=false; return; }
-    SEL.servs.push(i);
-  }
+  else SEL.servs.push(i); // sem limite: a cliente escolhe quantos quiser (o calendário só mostra os dias em que a soma cabe)
   escolherServ(!!SEL.dia);
 }
 function escolherServ(manter){
@@ -684,7 +680,7 @@ function demo(fn,a){
     if (x<=hoje || x.getDay()===0 || x.getDay()===1) continue;
     var n=x.getDate(); dias.push({d:iso(x), w: n%3===0 ? [[540,600],[840,1020]] : [[600,720],[780,840],[960,1140]]}); }
   var ult=new Date(hoje.getFullYear(), hoje.getMonth()+12, 1);
-  return {servicos:[{nome:'Limpeza de pele',min:90,preco:150},{nome:'Design de sobrancelhas',min:45,preco:45},{nome:'Lash lifting',min:60,preco:90}], dias:dias, auto:!modoPedido, sinal:modoPedido, sinalTodas:modoPedido, festa:!/festa=nao/.test(location.search), whats:'5569999990000', endereco:'Rua das Flores, 123 - Centro, Porto Velho - RO', insta:'gisele.estetica', politica:'Para garantir a organização da agenda, avise com pelo menos **24 horas de antecedência** se não puder vir.\n\nSem aviso, será cobrada uma taxa de **50% do valor do procedimento agendado**.', termo:'Declaro que as informações que passei sobre minha saúde são verdadeiras e que vou avisar a Gisele se algo mudar. Entendo que os resultados variam de pessoa para pessoa e que devo seguir os cuidados que ela me passar.',
+  return {servicos:[{nome:'Limpeza de pele',min:90,preco:150},{nome:'Design de sobrancelhas',min:45,preco:45},{nome:'Lash lifting',min:60,preco:90}], dias:dias, auto:!modoPedido, sinal:modoPedido, sinalTodas:modoPedido, festa:!/festa=nao/.test(location.search), whats:'5569999990000', endereco:'Rua das Flores, 123 - Centro, Porto Velho - RO', insta:'gisele.estetica', recado:/recado/.test(location.search)?'Dias 24, 25 e 31/12 o studio **não abre**. Boas festas!':'', politica:'Para garantir a organização da agenda, avise com pelo menos **24 horas de antecedência** se não puder vir.\n\nSem aviso, será cobrada uma taxa de **50% do valor do procedimento agendado**.', termo:'Declaro que as informações que passei sobre minha saúde são verdadeiras e que vou avisar a Gisele se algo mudar. Entendo que os resultados variam de pessoa para pessoa e que devo seguir os cuidados que ela me passar.',
     mes:mes, hoje:iso(hoje), primeiroMes:iso(hoje).slice(0,7), ultimoMes:iso(ult).slice(0,7)};
 }
 /* link do lembrete: ...?c=evento&t=código -> tela de confirmar presença */
