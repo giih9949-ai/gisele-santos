@@ -78,6 +78,7 @@ h1{font-family:var(--f-display);font-weight:600;font-size:38px;line-height:1.05;
 .anam .hint{margin-bottom:10px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 select{width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);font-size:16px}
+.sinal-aviso{background:var(--accent-soft);border-radius:10px;padding:10px 12px;color:var(--ink);margin:0 0 14px}
 .sinal-box{text-align:left;background:var(--accent-soft);border-radius:12px;padding:14px;margin:0 0 16px}
 .sinal-box p{margin:0 0 8px;color:var(--ink)}
 .pix{display:flex;gap:8px;align-items:center}
@@ -236,8 +237,8 @@ html:not([data-festa-off]) .dia[data-fd]::after{content:attr(data-fd);position:a
             <details><summary>Termo de consentimento (toque para ler)</summary><p id="termo-txt"></p></details>
             <label class="chk"><input type="checkbox" id="termo-ok"><span>Li e aceito o termo de consentimento.</span></label>
           </div>
-          <p class="hint" id="sinal-aviso" hidden>Na primeira vez, a Gisele pede um sinal pelo PIX para garantir o horário.</p>
         </div>
+        <p class="hint sinal-aviso" id="sinal-aviso" hidden>Na primeira vez, a Gisele pede um sinal pelo PIX para garantir o horário.</p>
         <div class="field"><label for="obs">Quer avisar algo? <small>(opcional)</small></label><textarea id="obs" maxlength="300" placeholder="Ex.: tenho pele sensível"></textarea></div>
         <div class="oculto" aria-hidden="true"><label for="site">Site</label><input id="site" tabindex="-1" autocomplete="off"></div>
         <div class="resumo" id="resumo" hidden></div>
@@ -274,15 +275,15 @@ html:not([data-festa-off]) .dia[data-fd]::after{content:attr(data-fd);position:a
     <div class="sinal" aria-hidden="true">✓</div>
     <h2>Pedido enviado!</h2>
     <p id="ok-txt"></p>
-    <ul class="passos">
-      <li><b>1</b><span>A Gisele recebe o seu pedido.</span></li>
-      <li><b>2</b><span>Ela te chama no WhatsApp para <b>confirmar</b> ou combinar outro horário.</span></li>
-      <li><b>3</b><span>Só depois da confirmação dela o horário fica marcado para você.</span></li>
-    </ul>
     <div class="sinal-box" id="ok-sinal" hidden>
       <p id="sinal-txt"></p>
       <div class="pix"><code id="pix"></code><button class="btn" type="button" id="copiar-pix">Copiar</button></div>
     </div>
+    <ul class="passos" id="ok-passos">
+      <li><b>1</b><span>A Gisele recebe o seu pedido.</span></li>
+      <li><b>2</b><span>Ela te chama no WhatsApp para <b>confirmar</b> ou combinar outro horário.</span></li>
+      <li><b>3</b><span>Só depois da confirmação dela o horário fica marcado para você.</span></li>
+    </ul>
     <button class="btn btn-ghost" type="button" id="outro">Fazer outro pedido</button>
   </div>
   <div class="rodape" id="rodape" hidden><a class="wpp" id="wpp" href="#" target="_blank" rel="noopener"></a><div class="info" id="info"></div></div>
@@ -444,8 +445,10 @@ function resumo(){
   var meio=s&&s.preco ? Math.round(s.preco*50)/100 : 0, pv=$('#pol-valor');
   pv.hidden=!(meio && DADOS && DADOS.politica);
   if (meio) pv.innerHTML='No que você escolheu ('+brl(s.preco)+'), 50% é <b>'+brl(meio)+'</b>.';
-  var sv=DADOS&&DADOS.sinalFixo ? DADOS.sinalFixo : meio;
-  $('#sinal-aviso').textContent='Na primeira vez, a Gisele pede um sinal pelo PIX para garantir o horário'+(sv?': '+brl(sv)+(DADOS&&DADOS.sinalFixo?'':' (50% do valor)'):'')+'.';
+  var sv=DADOS&&DADOS.sinalFixo ? DADOS.sinalFixo : meio, todas=!!(DADOS&&DADOS.sinalTodas);
+  var resto=sv&&s&&s.preco ? Math.max(0,Math.round((s.preco-sv)*100)/100) : 0;
+  $('#sinal-aviso').innerHTML=(todas?'Para garantir o horário, a Gisele pede um <b>sinal só pelo PIX</b>':'Na primeira vez, a Gisele pede um <b>sinal só pelo PIX</b> para garantir o horário')+(sv?': <b>'+brl(sv)+'</b>'+(DADOS&&DADOS.sinalFixo?'':' (50% do valor)'):'')+'.'+(resto?' O restante (<b>'+brl(resto)+'</b>) você paga no dia: PIX, cartão ou dinheiro.':' O restante você paga no dia: PIX, cartão ou dinheiro.');
+  $('#sinal-aviso').hidden=!(DADOS && DADOS.sinal && (todas ? ok : SEL.prim===1));
 }
 document.addEventListener('click',function(e){
   var t=e.target.closest('button'); if (!t) return;
@@ -454,7 +457,7 @@ document.addEventListener('click',function(e){
   if (t.id==='mes-ant') return irMes(-1);
   if (t.id==='mes-prox') return irMes(1);
   if (t.dataset.m!=null) return escolherHora(+t.dataset.m);
-  if (t.dataset.prim!=null){ SEL.prim=+t.dataset.prim; marcar('.prim','data-prim',SEL.prim); $('#anam').hidden=SEL.prim!==1; $('#sinal-aviso').hidden=!(DADOS && DADOS.sinal); $('#termo-box').hidden=!(DADOS && DADOS.termo); return; }
+  if (t.dataset.prim!=null){ SEL.prim=+t.dataset.prim; marcar('.prim','data-prim',SEL.prim); $('#anam').hidden=SEL.prim!==1; $('#sinal-aviso').hidden=!(DADOS && DADOS.sinal && (DADOS.sinalTodas || SEL.prim===1)); $('#termo-box').hidden=!(DADOS && DADOS.termo); return; }
   if (t.id==='copiar-pix'){ var tx=$('#pix').textContent; var feito=function(){ t.textContent='Copiado!'; setTimeout(function(){ t.textContent='Copiar'; },2000); };
     if (navigator.clipboard) navigator.clipboard.writeText(tx).then(feito,function(){}); else { var r=document.createRange(); r.selectNodeContents($('#pix')); var sl=getSelection(); sl.removeAllRanges(); sl.addRange(r); try{ document.execCommand('copy'); feito(); }catch(x){} } return; }
   if (t.id==='outro'){ $('#tela-ok').hidden=true; $('#tela-form').hidden=false; SEL={servs:[], dia:null, min:null, prim:null}; MES=null; $('#servs-tot').hidden=true; marcar('.prim','data-prim',''); $('#anam').hidden=true; $('#termo-ok').checked=false; $('#pol-ok').checked=false; ['#a-al','#a-med','#a-gest','#a-pele','#obs'].forEach(function(s){ $(s).value=''; }); liga('#p2',false); liga('#p3',false); liga('#p4',false); $('#dias').innerHTML=''; $('#horas').innerHTML=''; resumo(); carregar(); window.scrollTo(0,0); }
@@ -475,9 +478,12 @@ $('#f').addEventListener('submit',function(e){
   chamar('pedir',{nome:nome, tel:tel, obs:$('#obs').value.trim(), serv:s.nomes[0], servs:s.nomes, dia:SEL.dia, min:SEL.min, site:$('#site').value, primeira:prim, anam:anam, termo:prim && !!DADOS.termo && $('#termo-ok').checked, politica:!!DADOS.politica && $('#pol-ok').checked}, function(r){
     b.disabled=false; b.textContent='Enviar pedido para a Gisele';
     r=r||{};
-    $('#ok-txt').innerHTML='Você pediu: <b>'+esc(txt)+'</b>.<br><b>Ainda não está marcado.</b> '+(r.sinal?'O horário só fica garantido depois do sinal e da confirmação da Gisele pelo WhatsApp.':'Aguarde a Gisele aprovar e confirmar com você pelo WhatsApp.');
+    $('#ok-txt').innerHTML='Você pediu: <b>'+esc(txt)+'</b>.<br>'+(r.sinal?'O horário <b>já está guardado para você</b>. Ele fica <b>garantido</b> assim que a Gisele receber o comprovante do sinal.':'<b>Ainda não está marcado.</b> Aguarde a Gisele aprovar e confirmar com você pelo WhatsApp.');
     $('#ok-sinal').hidden=!r.sinal;
-    if (r.sinal){ $('#sinal-txt').innerHTML='Faça um PIX de <b>'+brl(r.sinal)+'</b> de sinal para a chave abaixo e mande o comprovante no WhatsApp da Gisele. O sinal é descontado no dia.'; $('#pix').textContent=r.pix||''; }
+    $('#ok-passos').innerHTML= r.sinal
+      ? '<li><b>1</b><span>Faça o PIX do sinal (acima) e mande o comprovante no WhatsApp da Gisele.</span></li><li><b>2</b><span>A Gisele confere e o seu horário fica <b>garantido</b>.</span></li><li><b>3</b><span>No dia, você paga só o restante, do jeito que preferir.</span></li>'
+      : '<li><b>1</b><span>A Gisele recebe o seu pedido.</span></li><li><b>2</b><span>Ela te chama no WhatsApp para <b>confirmar</b> ou combinar outro horário.</span></li><li><b>3</b><span>Só depois da confirmação dela o horário fica marcado para você.</span></li>';
+    if (r.sinal){ $('#sinal-txt').innerHTML='<b>Último passo:</b> faça um PIX de <b>'+brl(r.sinal)+'</b> de sinal para a chave abaixo e mande o comprovante no WhatsApp da Gisele. O sinal é <b>só pelo PIX</b> e é descontado do valor.'+(r.resta?'<br><br>No dia você paga só o restante: <b>'+brl(r.resta)+'</b> (PIX, cartão ou dinheiro).':''); $('#pix').textContent=r.pix||''; }
     $('#tela-form').hidden=true; $('#tela-ok').hidden=false; window.scrollTo(0,0);
   }, function(e2){
     b.disabled=false; b.textContent='Enviar pedido para a Gisele'; falha(msgErro(e2));
@@ -575,7 +581,7 @@ function textoFesta(f, d){
 
 /* modo exemplo (só quando a página é aberta fora do Google) */
 function demo(fn,a){
-  if (fn==='pedir') return a.primeira ? {ok:true, sinal:75, pix:'(69) 99999-0000'} : {ok:true, sinal:0};
+  if (fn==='pedir') return {ok:true, sinal:75, pix:'(69) 99999-0000', total:150, resta:75};
   if (fn==='presenca') return a.c==='invalido' ? {erro:'Este link não vale mais. Fale com a Gisele pelo WhatsApp.', whats:'5569999990000'} : {nome:'Juliana', servico:'Limpeza de pele', quando:'sexta, 12/12', hora:'14:00', whats:'5569999990000', endereco:'Rua das Flores, 123 - Centro, Porto Velho - RO', insta:'gisele.estetica', ja:!!a.ok, agora:!!a.ok};
   var iso=function(x){ return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
   var hoje=new Date(); hoje.setHours(0,0,0,0);
@@ -584,7 +590,7 @@ function demo(fn,a){
     if (x<=hoje || x.getDay()===0 || x.getDay()===1) continue;
     var n=x.getDate(); dias.push({d:iso(x), w: n%3===0 ? [[540,600],[840,1020]] : [[600,720],[780,840],[960,1140]]}); }
   var ult=new Date(hoje.getFullYear(), hoje.getMonth()+12, 1);
-  return {servicos:[{nome:'Limpeza de pele',min:90,preco:150},{nome:'Design de sobrancelhas',min:45,preco:45},{nome:'Lash lifting',min:60,preco:90}], dias:dias, sinal:true, festa:!/festa=nao/.test(location.search), whats:'5569999990000', endereco:'Rua das Flores, 123 - Centro, Porto Velho - RO', insta:'gisele.estetica', politica:'Para garantir a organização da agenda, avise com pelo menos **24 horas de antecedência** se não puder vir.\n\nSem aviso, será cobrada uma taxa de **50% do valor do procedimento agendado**.', termo:'Declaro que as informações que passei sobre minha saúde são verdadeiras e que vou avisar a Gisele se algo mudar. Entendo que os resultados variam de pessoa para pessoa e que devo seguir os cuidados que ela me passar.',
+  return {servicos:[{nome:'Limpeza de pele',min:90,preco:150},{nome:'Design de sobrancelhas',min:45,preco:45},{nome:'Lash lifting',min:60,preco:90}], dias:dias, sinal:true, sinalTodas:true, festa:!/festa=nao/.test(location.search), whats:'5569999990000', endereco:'Rua das Flores, 123 - Centro, Porto Velho - RO', insta:'gisele.estetica', politica:'Para garantir a organização da agenda, avise com pelo menos **24 horas de antecedência** se não puder vir.\n\nSem aviso, será cobrada uma taxa de **50% do valor do procedimento agendado**.', termo:'Declaro que as informações que passei sobre minha saúde são verdadeiras e que vou avisar a Gisele se algo mudar. Entendo que os resultados variam de pessoa para pessoa e que devo seguir os cuidados que ela me passar.',
     mes:mes, hoje:iso(hoje), primeiroMes:iso(hoje).slice(0,7), ultimoMes:iso(ult).slice(0,7)};
 }
 /* link do lembrete: ...?c=evento&t=código -> tela de confirmar presença */
