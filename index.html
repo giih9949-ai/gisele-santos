@@ -112,6 +112,11 @@ textarea{min-height:76px;resize:vertical}
 .ou{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:12px 0}
 .ou::before,.ou::after{content:"";flex:1;height:1px;background:var(--line-strong)}
 .wpp-nota{background:var(--accent-soft);border-radius:10px;padding:10px 12px;margin:10px 0 0;font-size:14px;color:var(--ink)}
+.btn-perigo{background:#b3261e;color:#fff}
+.desm{margin-top:14px;text-align:left}
+.desm-conf{background:var(--accent-soft);border-radius:12px;padding:12px 14px;margin-top:10px}
+.desm-conf p{margin:0 0 10px;font-size:15px;color:var(--ink)}
+.desm-conf .btn+.btn{margin-top:8px}
 .wpp svg{width:20px;height:20px;color:#25a244;flex:none}
 .termo{border:1px solid var(--line-strong);border-radius:12px;padding:10px 12px;margin:4px 0 12px;background:var(--surface-2)}
 .termo summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--ink-2)}
@@ -275,6 +280,19 @@ html:not([data-festa-off]) .dia[data-fd]::after{content:attr(data-fd);position:a
       <p class="ok" id="conf-feito" hidden style="padding:6px 0 0"><span class="sinal" aria-hidden="true" style="display:grid">✓</span><b style="font-size:17px">Presença confirmada!</b><br><span class="hint">Obrigada! A Gisele já está sabendo. 💛</span></p>
       <p class="erro" id="conf-erro" role="alert" hidden></p>
       <a class="wpp" id="conf-remarcar" href="#" target="_blank" rel="noopener" hidden></a>
+      <div class="desm" id="desm-box" hidden>
+        <button class="btn btn-ghost" type="button" id="desm-btn">Não vou poder ir: desmarcar</button>
+        <div class="desm-conf" id="desm-conf" hidden>
+          <p id="desm-txt"></p>
+          <button class="btn btn-perigo" type="button" id="desm-sim">Sim, desmarcar meu horário</button>
+          <button class="btn btn-ghost" type="button" id="desm-nao">Voltar</button>
+        </div>
+      </div>
+      <p class="hint" id="desm-limite" style="text-align:center;margin-top:10px" hidden></p>
+    </div>
+    <div id="desm-feito" hidden style="text-align:center">
+      <p class="ok" style="padding:6px 0 0"><b style="font-size:18px">Horário desmarcado</b><br><span class="hint">Pronto! A Gisele já está sabendo. Quando quiser, é só agendar de novo. 💛</span></p>
+      <button class="btn" type="button" id="desm-outro">Agendar outro horário</button>
     </div>
     <p class="erro" id="conf-invalido" hidden></p>
     <a class="wpp" id="conf-wpp" href="#" target="_blank" rel="noopener" hidden></a>
@@ -657,7 +675,8 @@ function textoFesta(f, d){
 function demo(fn,a){
   var modoPedido=/modo=pedido/.test(location.search);
   if (fn==='pedir') return modoPedido ? {ok:true, sinal:75, pix:'(69) 99999-0000', total:150, resta:75} : {ok:true, auto:true, sinal:0, pix:'', total:150, resta:0};
-  if (fn==='presenca') return a.c==='invalido' ? {erro:'Este link não vale mais. Fale com a Gisele pelo WhatsApp.', whats:'5569999990000'} : {nome:'Juliana', servico:'Limpeza de pele', quando:'sexta, 12/12', hora:'14:00', whats:'5569999990000', endereco:'Rua das Flores, 123 - Centro, Porto Velho - RO', insta:'gisele.estetica', ja:!!a.ok, agora:!!a.ok};
+  if (fn==='presenca' && a.desmarcar) return {desmarcado:true, agora:true, whats:'5569999990000'};
+  if (fn==='presenca') return a.c==='invalido' ? {erro:'Este link não vale mais. Fale com a Gisele pelo WhatsApp.', whats:'5569999990000'} : {podeDesmarcar:a.c!=='perto', limiteH:3, emCimaDaHora:a.c==='amanha', nome:'Juliana', servico:'Limpeza de pele', quando:'sexta, 12/12', hora:'14:00', whats:'5569999990000', endereco:'Rua das Flores, 123 - Centro, Porto Velho - RO', insta:'gisele.estetica', ja:!!a.ok, agora:!!a.ok};
   var iso=function(x){ return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
   var hoje=new Date(); hoje.setHours(0,0,0,0);
   var mes=a||iso(hoje).slice(0,7), p=mes.split('-'), dias=[];
@@ -680,13 +699,34 @@ function mostrarConf(r){
   $('#conf-info-extra').innerHTML=htmlInfo(r);
   if (r.festa===false) enfeitar(false);
   if (r.erro){ $('#conf-invalido').textContent=r.erro; $('#conf-invalido').hidden=false; poeWpp($('#conf-wpp'), r.whats, 'Falar com a Gisele no WhatsApp', 'Oi, Gisele! Tentei confirmar meu horário pelo link.'); return; }
+  if (r.desmarcado){ $('#conf-info').hidden=true; $('#desm-feito').hidden=false; poeWpp($('#conf-wpp'), r.whats, 'Falar com a Gisele no WhatsApp', 'Oi, Gisele! Desmarquei meu horário pelo link.'); return; }
+  CONF.r=r;
   $('#conf-info').hidden=false;
   $('#conf-titulo').textContent=(r.nome?'Oi, '+r.nome+'! ':'')+'Seu horário com a Gisele';
   $('#conf-quando').textContent=r.quando.charAt(0).toUpperCase()+r.quando.slice(1)+' às '+r.hora.replace(':00','h').replace(':','h');
   $('#conf-serv').textContent=r.servico||'';
   $('#conf-sim').hidden=!!r.ja; $('#conf-feito').hidden=!r.ja;
-  poeWpp($('#conf-remarcar'), r.whats, 'Não vou conseguir ir / preciso remarcar', 'Oi, Gisele! Sobre meu horário de '+r.quando+' às '+r.hora+': não vou conseguir ir, podemos remarcar?');
+  poeWpp($('#conf-remarcar'), r.whats, 'Falar com a Gisele / remarcar', 'Oi, Gisele! Sobre meu horário de '+r.quando+' às '+r.hora+': podemos remarcar?');
+  // desmarcar sozinha: só até X horas antes (Ajustes da Gisele; padrão 3 horas)
+  $('#desm-box').hidden=!r.podeDesmarcar; $('#desm-conf').hidden=true; $('#desm-btn').hidden=false;
+  var lim=$('#desm-limite');
+  lim.hidden=!!r.podeDesmarcar || !(r.limiteH>=0);
+  if (!r.podeDesmarcar && r.limiteH>=0) lim.textContent='Faltam menos de '+r.limiteH+' horas para o seu horário. Para desmarcar, fale com a Gisele pelo WhatsApp.';
 }
+$('#desm-btn').addEventListener('click', function(){
+  var r=CONF.r||{};
+  $('#desm-txt').innerHTML= r.emCimaDaHora
+    ? '<b>Faltam menos de 24 horas.</b> Pela política da Gisele, desmarcar com menos de 24 horas de antecedência pode ter a taxa de <b>50% do valor</b> do procedimento. Quer mesmo desmarcar?'
+    : 'Tem certeza? Seu horário de <b>'+esc(r.quando)+' às '+esc(r.hora)+'</b> fica livre para outra cliente.';
+  this.hidden=true; $('#desm-conf').hidden=false;
+});
+$('#desm-nao').addEventListener('click', function(){ $('#desm-conf').hidden=true; $('#desm-btn').hidden=false; });
+$('#desm-sim').addEventListener('click', function(){
+  var b=this; b.disabled=true; b.textContent='Desmarcando…'; $('#conf-erro').hidden=true;
+  chamar('presenca', {c:CONF.c, t:CONF.t, desmarcar:true}, function(r){ b.disabled=false; b.textContent='Sim, desmarcar meu horário'; if (r && r.erro){ $('#conf-erro').textContent=r.erro; $('#conf-erro').hidden=false; $('#desm-box').hidden=true; return; } mostrarConf(r); },
+    function(e){ b.disabled=false; b.textContent='Sim, desmarcar meu horário'; $('#conf-erro').textContent=msgErro(e); $('#conf-erro').hidden=false; });
+});
+$('#desm-outro').addEventListener('click', function(){ $('#tela-conf').hidden=true; $('#tela-form').hidden=false; carregar(); window.scrollTo(0,0); });
 document.getElementById('conf-sim').addEventListener('click', function(){
   var b=this; b.disabled=true; b.textContent='Confirmando…'; $('#conf-erro').hidden=true;
   chamar('presenca', {c:CONF.c, t:CONF.t, ok:true}, function(r){ b.disabled=false; b.textContent='✓ Confirmo, vou estar lá'; mostrarConf(r); },
