@@ -367,7 +367,8 @@ function combo(){
    (as janelas já começam na hora cheia; atendimento que termina 14h30 faz o próximo começar 15h) */
 function inicios(d, min){
   var out=[];
-  d.w.forEach(function(w){ for (var s=w[0]; s+min<=w[1]; s+=60) out.push(s); });
+  // w[2] (horário extra, ex.: 7:15 às 11:00): depois do primeiro, segue nas horas cheias (7:15, 8:00, 9:00, 10:00)
+  d.w.forEach(function(w){ var g=w[2]!=null?w[2]:w[0]; for (var s=w[0]; s+min<=w[1]; s=g+(Math.floor((s-g)/60)+1)*60) out.push(s); });
   return out;
 }
 function carregar(){
@@ -677,8 +678,11 @@ function demo(fn,a){
   var hoje=new Date(); hoje.setHours(0,0,0,0);
   var mes=a||iso(hoje).slice(0,7), p=mes.split('-'), dias=[];
   for (var x=new Date(+p[0],p[1]-1,1); x.getMonth()===p[1]-1; x=new Date(x.getFullYear(),x.getMonth(),x.getDate()+1)){
+    var n=x.getDate();
+    // ?extra=1: simula "Horários extras" (manhã 7:15 às 11:00 + tarde 13h às 20h) em 21-24 e 29-31/12
+    if (/extra/.test(location.search) && x>hoje && x.getMonth()===11 && [21,22,23,24,29,30,31].indexOf(n)>=0){ dias.push({d:iso(x), w:[[435,660,420],[780,1200]]}); continue; }
     if (x<=hoje || x.getDay()===0 || x.getDay()===1) continue;
-    var n=x.getDate(); dias.push({d:iso(x), w: n%3===0 ? [[540,600],[840,1020]] : [[600,720],[780,840],[960,1140]]}); }
+    dias.push({d:iso(x), w: n%3===0 ? [[540,600],[840,1020]] : [[600,720],[780,840],[960,1140]]}); }
   var ult=new Date(hoje.getFullYear(), hoje.getMonth()+12, 1);
   return {servicos:[{nome:'Limpeza de pele',min:90,preco:150},{nome:'Design de sobrancelhas',min:45,preco:45},{nome:'Lash lifting',min:60,preco:90}], dias:dias, auto:!modoPedido, sinal:modoPedido, sinalTodas:modoPedido, festa:!/festa=nao/.test(location.search), whats:'5569999990000', endereco:'Rua das Flores, 123 - Centro, Porto Velho - RO', insta:'gisele.estetica', recado:/recado/.test(location.search)?'Dias 24, 25 e 31/12 o studio **não abre**. Boas festas!':'', politica:'Para garantir a organização da agenda, avise com pelo menos **24 horas de antecedência** se não puder vir.\n\nSem aviso, será cobrada uma taxa de **50% do valor do procedimento agendado**.', termo:'Declaro que as informações que passei sobre minha saúde são verdadeiras e que vou avisar a Gisele se algo mudar. Entendo que os resultados variam de pessoa para pessoa e que devo seguir os cuidados que ela me passar.',
     mes:mes, hoje:iso(hoje), primeiroMes:iso(hoje).slice(0,7), ultimoMes:iso(ult).slice(0,7)};
